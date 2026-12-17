@@ -14,14 +14,17 @@ Bot API + the Gmail API.
 
 MVP backend scaffold. Working today:
 
-- FastAPI app with `/`, health checks, and the Telegram webhook.
+- FastAPI app with `/`, health checks, and interactive docs.
+- Google OAuth connect flow (`/auth/google` + callback) — links a Gmail
+  account and stores its refresh token encrypted at rest.
 - Telegram webhook with secret-token verification.
 - Telegram → email routing with per-message deduplication and delivery logging.
-- Gmail send helper (OAuth refresh-token flow) and Telegram Bot API client.
-- Full Postgres schema.
+- Outbound email send endpoint; read-only conversation + message views.
+- Gmail send helper and Telegram Bot API client.
+- Full Postgres schema and a Dockerfile for deployment.
 
-Not yet built: Gmail inbound (Pub/Sub watch) → Telegram, the OAuth connect
-endpoints, a background retry worker, and the React dashboard.
+Not yet built: Gmail inbound (Pub/Sub watch) → Telegram, a background retry
+worker, and the React dashboard.
 
 ## Layout
 
@@ -32,9 +35,10 @@ backend/
     core/              config + encryption
     database/          async SQLAlchemy session
     models/            ORM models (mirror database/schema.sql)
-    services/          telegram / gmail / routing
-    api/               health + telegram webhook routers
+    services/          telegram / gmail / oauth / routing
+    api/               health · auth · telegram · email · conversations
   requirements.txt
+  Dockerfile
   .env.example
 database/
   schema.sql

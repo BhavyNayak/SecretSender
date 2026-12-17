@@ -3,7 +3,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import health, telegram
+from app.api import auth, conversations, email, health, telegram
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -17,7 +17,10 @@ app = FastAPI(
 
 API_V1 = "/api/v1"
 app.include_router(health.router, prefix=API_V1)
+app.include_router(auth.router, prefix=API_V1)
 app.include_router(telegram.router, prefix=API_V1)
+app.include_router(email.router, prefix=API_V1)
+app.include_router(conversations.router, prefix=API_V1)
 
 
 @app.get("/")
