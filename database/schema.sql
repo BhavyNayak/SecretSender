@@ -15,8 +15,12 @@ CREATE TABLE IF NOT EXISTS email_accounts (
     email_address           TEXT NOT NULL,
     encrypted_refresh_token TEXT NOT NULL,   -- encrypted at rest; never the raw token
     status                  TEXT NOT NULL DEFAULT 'active',
+    last_history_id         TEXT,            -- Gmail history cursor for inbound Pub/Sub
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Idempotent migration for existing databases created before last_history_id.
+ALTER TABLE email_accounts ADD COLUMN IF NOT EXISTS last_history_id TEXT;
 
 CREATE TABLE IF NOT EXISTS telegram_accounts (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -14,17 +14,24 @@ Bot API + the Gmail API.
 
 MVP backend scaffold. Working today:
 
-- FastAPI app with `/`, health checks, and interactive docs.
+- FastAPI app with `/`, health checks, interactive docs, and CORS for the
+  dashboard.
 - Google OAuth connect flow (`/auth/google` + callback) — links a Gmail
-  account and stores its refresh token encrypted at rest.
-- Telegram webhook with secret-token verification.
-- Telegram → email routing with per-message deduplication and delivery logging.
-- Outbound email send endpoint; read-only conversation + message views.
-- Gmail send helper and Telegram Bot API client.
+  account, stores its refresh token encrypted at rest, and starts a Gmail
+  `watch` to seed the inbound history cursor.
+- **Two-way bridge:**
+  - Telegram → email: webhook (secret-token verified) → dedup → Gmail send.
+  - Email → Telegram: Gmail `users.watch` → Pub/Sub push (`/email/pubsub`) →
+    history diff → sender allowlist check → dedup → Telegram send.
+- Background retry worker (`python -m app.workers.message_worker`) with
+  exponential backoff for failed deliveries.
+- Per-message deduplication and delivery logging throughout.
+- React + TypeScript dashboard (`frontend/`): connect Gmail, list
+  conversations, view message threads, backend health indicator.
 - Full Postgres schema and a Dockerfile for deployment.
 
-Not yet built: Gmail inbound (Pub/Sub watch) → Telegram, a background retry
-worker, and the React dashboard.
+Not yet built: OIDC-JWT verification of Pub/Sub pushes (currently a shared
+secret), scheduled weekly `watch` renewal, and a send-from-dashboard UI.
 
 ## Layout
 
@@ -37,9 +44,11 @@ backend/
     models/            ORM models (mirror database/schema.sql)
     services/          telegram / gmail / oauth / routing
     api/               health · auth · telegram · email · conversations
+    workers/           message_worker (retry with backoff)
   requirements.txt
   Dockerfile
   .env.example
+frontend/              React + TypeScript (Vite) dashboard
 database/
   schema.sql
 docs/

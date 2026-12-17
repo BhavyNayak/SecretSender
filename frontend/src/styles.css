@@ -1,0 +1,30 @@
+:root { --fg:#1f2430; --muted:#6b7280; --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --accent:#2563eb; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--fg); background:var(--bg); line-height:1.5; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.topbar { display:flex; align-items:center; gap:2rem; padding:.75rem 1.5rem; background:var(--card); border-bottom:1px solid var(--line); }
+.brand { font-weight:700; }
+.topbar nav { display:flex; gap:1rem; }
+.topbar nav a.active { font-weight:600; text-decoration:underline; }
+.container { max-width:860px; margin:0 auto; padding:1.5rem; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem 1.25rem; margin-bottom:1rem; }
+.card h2 { margin:0 0 .5rem; font-size:1.05rem; }
+.muted { color:var(--muted); }
+.error { color:#b91c1c; }
+.button { display:inline-block; background:var(--accent); color:#fff; padding:.5rem 1rem; border-radius:6px; }
+.button:hover { text-decoration:none; opacity:.9; }
+.health { display:inline-flex; align-items:center; gap:.4rem; }
+.dot { width:10px; height:10px; border-radius:50%; background:#9ca3af; display:inline-block; }
+.dot.up { background:#16a34a; } .dot.down { background:#dc2626; }
+.table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; }
+.table th, .table td { text-align:left; padding:.6rem .8rem; border-bottom:1px solid var(--line); }
+.badge { display:inline-block; font-size:.75rem; padding:.1rem .5rem; border-radius:999px; background:#eef0f3; color:#374151; margin-right:.4rem; }
+.badge.email { background:#dbeafe; color:#1d4ed8; }
+.badge.telegram { background:#cffafe; color:#0e7490; }
+.thread { list-style:none; padding:0; display:flex; flex-direction:column; gap:.75rem; }
+.msg { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:8px; padding:.75rem 1rem; }
+.msg.email { border-left-color:#2563eb; } .msg.telegram { border-left-color:#0891b2; }
+.msg .meta { display:flex; align-items:center; font-size:.8rem; color:var(--muted); margin-bottom:.4rem; }
+.msg time { margin-left:auto; }
+.msg .body { white-space:pre-wrap; word-break:break-word; }

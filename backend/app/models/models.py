@@ -39,6 +39,9 @@ class EmailAccount(Base):
     email_address: Mapped[str] = mapped_column(Text, nullable=False)
     encrypted_refresh_token: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="active")
+    # Last Gmail history id we have processed; used as the cursor for
+    # users.history.list when a Pub/Sub push notification arrives.
+    last_history_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
