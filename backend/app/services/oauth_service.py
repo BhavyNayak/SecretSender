@@ -19,11 +19,15 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
 
 # openid+email so we can learn which address was connected;
-# gmail.send so the relay can send outbound mail.
+# gmail.send so the relay can send outbound mail;
+# gmail.readonly so we can start a watch and read inbound mail
+# (users.watch / history.list / messages.get all require a read scope —
+# gmail.send alone returns 403 on watch).
 SCOPES = [
     "openid",
     "email",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/gmail.readonly",
 ]
 
 STATE_TTL_SECONDS = 600
