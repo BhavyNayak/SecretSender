@@ -1,6 +1,10 @@
 import type {
+  ConnectChatRequest,
+  ConnectChatResponse,
   Conversation,
   ConversationDetail,
+  CreateConversationRequest,
+  CreateConversationResponse,
   SendEmailRequest,
   SendEmailResponse,
 } from "../types";
@@ -31,6 +35,16 @@ export const api = {
     request<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`),
   sendEmail: (body: SendEmailRequest) =>
     request<SendEmailResponse>("/email/send", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  connectChat: (body: ConnectChatRequest) =>
+    request<ConnectChatResponse>("/telegram/connect", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  createConversation: (body: CreateConversationRequest) =>
+    request<CreateConversationResponse>("/conversations", {
       method: "POST",
       body: JSON.stringify(body),
     }),

@@ -26,9 +26,13 @@ MVP backend scaffold. Working today:
 - Background retry worker (`python -m app.workers.message_worker`) with
   exponential backoff for failed deliveries.
 - Per-message deduplication and delivery logging throughout.
-- React + TypeScript dashboard (`frontend/`): connect Gmail, list
-  conversations, view message threads, backend health indicator.
-- Full Postgres schema and a Dockerfile for deployment.
+- Setup endpoints (no SQL needed): `POST /telegram/connect` registers +
+  verifies a chat, `POST /conversations` creates a mapping.
+- React + TypeScript dashboard (`frontend/`): connect Gmail, a **Setup** page
+  that drives the two endpoints above, conversations list, message threads,
+  and a backend health indicator.
+- Full Postgres schema, a Dockerfile, and a Vercel deploy guide
+  ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 Not yet built: OIDC-JWT verification of Pub/Sub pushes (currently a shared
 secret), scheduled weekly `watch` renewal, and a send-from-dashboard UI.

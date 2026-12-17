@@ -28,3 +28,11 @@ a:hover { text-decoration: underline; }
 .msg .meta { display:flex; align-items:center; font-size:.8rem; color:var(--muted); margin-bottom:.4rem; }
 .msg time { margin-left:auto; }
 .msg .body { white-space:pre-wrap; word-break:break-word; }
+
+/* Forms (Setup page) */
+.ok { color:#15803d; }
+form { display:flex; flex-direction:column; gap:.75rem; margin-top:.5rem; }
+form label { display:flex; flex-direction:column; gap:.25rem; font-size:.9rem; color:var(--muted, #555); }
+form input { padding:.5rem .6rem; border:1px solid #d1d5db; border-radius:6px; font-size:1rem; }
+form input:focus { outline:2px solid var(--accent); outline-offset:0; border-color:var(--accent); }
+button.button { border:none; cursor:pointer; font-size:1rem; align-self:flex-start; }

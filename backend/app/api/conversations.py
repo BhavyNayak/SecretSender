@@ -1,14 +1,66 @@
-"""Read-only views over conversations and their messages."""
+"""Create and read conversations and their messages."""
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import get_db
-from app.models.models import Conversation, Message
+from app.models.models import (
+    Conversation,
+    EmailAccount,
+    Message,
+    TelegramAccount,
+)
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+class CreateConversationRequest(BaseModel):
+    email_account_id: uuid.UUID
+    telegram_account_id: uuid.UUID
+    allowed_email: EmailStr
+
+
+@router.post("", status_code=201)
+async def create_conversation(
+    payload: CreateConversationRequest, db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Link an email account and a verified Telegram chat into a conversation.
+
+    `allowed_email` is the one address this conversation may email and accept
+    inbound mail from.
+    """
+    email_account = await db.get(EmailAccount, payload.email_account_id)
+    if not email_account:
+        raise HTTPException(status_code=404, detail="email account not found")
+
+    tg = await db.get(TelegramAccount, payload.telegram_account_id)
+    if not tg:
+        raise HTTPException(status_code=404, detail="telegram account not found")
+    if tg.user_id != email_account.user_id:
+        raise HTTPException(
+            status_code=400, detail="accounts belong to different users"
+        )
+    if not tg.verified:
+        raise HTTPException(status_code=400, detail="telegram chat not verified")
+
+    conversation = Conversation(
+        user_id=email_account.user_id,
+        email_account_id=email_account.id,
+        telegram_account_id=tg.id,
+        allowed_email=str(payload.allowed_email),
+        status="active",
+    )
+    db.add(conversation)
+    await db.commit()
+    await db.refresh(conversation)
+    return {
+        "id": str(conversation.id),
+        "allowed_email": conversation.allowed_email,
+        "status": conversation.status,
+    }
 
 
 @router.get("")
