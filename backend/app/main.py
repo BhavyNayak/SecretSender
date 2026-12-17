@@ -1,0 +1,25 @@
+"""SecretSender — personal Email <-> Telegram relay. FastAPI entrypoint."""
+import logging
+
+from fastapi import FastAPI
+
+from app.api import health, telegram
+from app.core.config import get_settings
+
+settings = get_settings()
+logging.basicConfig(level=settings.log_level.upper())
+
+app = FastAPI(
+    title="SecretSender",
+    description="Personal Email <-> Telegram relay for your own accounts.",
+    version="0.1.0",
+)
+
+API_V1 = "/api/v1"
+app.include_router(health.router, prefix=API_V1)
+app.include_router(telegram.router, prefix=API_V1)
+
+
+@app.get("/")
+async def root() -> dict:
+    return {"service": "SecretSender", "version": app.version, "docs": "/docs"}
