@@ -27,7 +27,12 @@ MVP backend scaffold. Working today:
   exponential backoff for failed deliveries.
 - Per-message deduplication and delivery logging throughout.
 - Setup endpoints (no SQL needed): `POST /telegram/connect` registers +
-  verifies a chat, `POST /conversations` creates a mapping.
+  verifies a chat, `POST /conversations` creates a mapping. An unconnected
+  chat that messages the bot is told its own chat id, for onboarding.
+- **Multi-contact reply routing:** each contact is its own conversation. A
+  relayed message carries the Gmail thread id (recorded in `thread_routes`)
+  and a `[#tag]` in the subject, so your email reply is routed back to the
+  correct contact even when several contacts share one inbox.
 - React + TypeScript dashboard (`frontend/`): connect Gmail, a **Setup** page
   that drives the two endpoints above, conversations list, message threads,
   and a backend health indicator.

@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.database.session import get_db
 from app.models.models import EmailAccount, TelegramAccount
 from app.services.routing_service import route_telegram_to_email
+from app.services.telegram_service import telegram_service
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
@@ -93,4 +94,20 @@ async def telegram_webhook(
     text = message["text"]
 
     result = await route_telegram_to_email(db, chat_id, update_id, text)
+
+    # Onboarding helper: if the chat isn't connected yet, tell the sender their
+    # chat id so the admin can register them with POST /telegram/connect.
+    if result == "unknown_or_unverified_chat":
+        try:
+            await telegram_service.send_message(
+                chat_id=chat_id,
+                text=(
+                    "You're not connected to SecretSender yet.\n"
+                    f"Your chat id is: {chat_id}\n"
+                    "Share this id with the admin to get connected."
+                ),
+            )
+        except Exception:  # noqa: BLE001 — best-effort hint, never fail the webhook
+            pass
+
     return {"ok": True, "result": result}

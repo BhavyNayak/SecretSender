@@ -4,6 +4,8 @@ Deduplication: every message is stored with a UNIQUE(source, external_message_id
 constraint, so the same Telegram update or Gmail message is never relayed twice.
 """
 import logging
+import re
+import secrets
 from email.utils import parseaddr
 
 from sqlalchemy import func, select
@@ -17,11 +19,15 @@ from app.models.models import (
     EmailAccount,
     Message,
     TelegramAccount,
+    ThreadRoute,
 )
 from app.services.gmail_service import gmail_service
 from app.services.telegram_service import telegram_service
 
 logger = logging.getLogger(__name__)
+
+# [#abcd1234] tag embedded in relayed subjects; replies keep the subject.
+_TAG_RE = re.compile(r"\[#([0-9a-f]{4,32})\]")
 
 
 async def _already_processed(
@@ -34,6 +40,65 @@ async def _already_processed(
         )
     )
     return existing is not None
+
+
+async def _record_thread_route(
+    db: AsyncSession, gmail_thread_id: str, conversation_id
+) -> None:
+    """Map a Gmail thread id to its conversation (idempotent upsert)."""
+    existing = await db.get(ThreadRoute, gmail_thread_id)
+    if existing is None:
+        db.add(
+            ThreadRoute(
+                gmail_thread_id=gmail_thread_id,
+                conversation_id=conversation_id,
+            )
+        )
+    elif existing.conversation_id != conversation_id:
+        existing.conversation_id = conversation_id
+
+
+async def _conversation_for_inbound(
+    db: AsyncSession,
+    email_account: EmailAccount,
+    thread_id: str | None,
+    subject: str,
+    sender_email: str,
+) -> Conversation | None:
+    """Find which conversation an inbound email belongs to.
+
+    Priority: (1) the Gmail thread id we recorded when relaying out, then
+    (2) the [#tag] in the subject, then (3) the sender allowlist (the
+    single-contact / first-reply case). Returns None if nothing matches.
+    """
+    # 1) Thread id recorded on a prior outbound relay.
+    if thread_id:
+        route = await db.get(ThreadRoute, thread_id)
+        if route:
+            conv = await db.get(Conversation, route.conversation_id)
+            if conv and conv.email_account_id == email_account.id:
+                return conv
+
+    # 2) [#tag] carried in the (replied) subject.
+    match = _TAG_RE.search(subject or "")
+    if match:
+        conv = await db.scalar(
+            select(Conversation).where(
+                Conversation.email_account_id == email_account.id,
+                Conversation.reply_tag == match.group(1),
+            )
+        )
+        if conv:
+            return conv
+
+    # 3) Fall back to the sender allowlist (single active conversation).
+    return await db.scalar(
+        select(Conversation).where(
+            Conversation.email_account_id == email_account.id,
+            func.lower(Conversation.allowed_email) == sender_email,
+            Conversation.status == "active",
+        )
+    )
 
 
 async def route_telegram_to_email(
@@ -72,16 +137,26 @@ async def route_telegram_to_email(
         await db.rollback()
         return "duplicate"
 
+    # Assign a stable reply tag the first time we relay this conversation, so
+    # replies can be routed back here by subject even if thread ids don't match.
+    if not conversation.reply_tag:
+        conversation.reply_tag = secrets.token_hex(4)
+    subject = f"[#{conversation.reply_tag}] SecretSender relay"
+
     email_account = await db.get(EmailAccount, conversation.email_account_id)
     try:
         refresh_token = decrypt(email_account.encrypted_refresh_token)
-        await gmail_service.send_email(
+        sent = await gmail_service.send_email(
             refresh_token=refresh_token,
             sender=email_account.email_address,
             to=conversation.allowed_email,
-            subject="SecretSender relay",
+            subject=subject,
             body=text,
         )
+        # Record the Gmail thread so a reply in it routes back to this contact.
+        thread_id = sent.get("threadId")
+        if thread_id:
+            await _record_thread_route(db, thread_id, conversation.id)
         message.status = "delivered"
         db.add(DeliveryLog(message_id=message.id, destination="email", status="delivered"))
     except Exception as exc:  # noqa: BLE001 — logged, retried by worker later
@@ -161,18 +236,27 @@ async def route_email_to_telegram(
 
         sender_header, body = gmail_service.extract_sender_and_body(raw)
         sender_email = parseaddr(sender_header)[1].lower()
+        subject = gmail_service.get_header(raw, "Subject")
+        thread_id = raw.get("threadId")
 
-        conversation = await db.scalar(
-            select(Conversation).where(
-                Conversation.email_account_id == email_account.id,
-                func.lower(Conversation.allowed_email) == sender_email,
-                Conversation.status == "active",
-            )
+        conversation = await _conversation_for_inbound(
+            db, email_account, thread_id, subject, sender_email
         )
-        if not conversation:
-            # Sender is not whitelisted for any active conversation: drop it.
+        if not conversation or conversation.status != "active":
+            # No conversation owns this message (or it's inactive): drop it.
             summary["skipped"] += 1
             continue
+
+        # Only relay mail actually sent by the human reader. This also stops
+        # our own outbound relay copies (From = the relay account) from being
+        # looped back into Telegram, since their sender != allowed_email.
+        if sender_email != conversation.allowed_email.lower():
+            summary["skipped"] += 1
+            continue
+
+        # Reinforce the thread -> conversation mapping for future replies.
+        if thread_id:
+            await _record_thread_route(db, thread_id, conversation.id)
 
         message = Message(
             conversation_id=conversation.id,

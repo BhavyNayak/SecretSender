@@ -1,4 +1,5 @@
 """Create and read conversations and their messages."""
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -52,6 +53,7 @@ async def create_conversation(
         telegram_account_id=tg.id,
         allowed_email=str(payload.allowed_email),
         status="active",
+        reply_tag=secrets.token_hex(4),
     )
     db.add(conversation)
     await db.commit()

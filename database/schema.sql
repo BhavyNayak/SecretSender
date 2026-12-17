@@ -40,8 +40,12 @@ CREATE TABLE IF NOT EXISTS conversations (
     telegram_account_id UUID NOT NULL REFERENCES telegram_accounts(id) ON DELETE CASCADE,
     allowed_email       TEXT NOT NULL,   -- the only address this conversation may email
     status              TEXT NOT NULL DEFAULT 'active',
+    reply_tag           TEXT,            -- [#tag] in subjects; routes replies back here
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Idempotent migration for databases created before reply_tag.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS reply_tag TEXT;
 
 CREATE TABLE IF NOT EXISTS messages (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -63,6 +67,16 @@ CREATE TABLE IF NOT EXISTS delivery_logs (
     attempted_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Maps a Gmail thread id to the conversation it belongs to, so an email reply
+-- is routed back to the correct contact when several conversations share one
+-- inbox. Recorded on every outbound Telegram->email relay.
+CREATE TABLE IF NOT EXISTS thread_routes (
+    gmail_thread_id TEXT PRIMARY KEY,
+    conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_delivery_logs_message ON delivery_logs(message_id);
 CREATE INDEX IF NOT EXISTS idx_telegram_chat ON telegram_accounts(chat_id);
+CREATE INDEX IF NOT EXISTS idx_thread_routes_conversation ON thread_routes(conversation_id);

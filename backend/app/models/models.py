@@ -75,6 +75,10 @@ class Conversation(Base):
     )
     allowed_email: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="active")
+    # Short code embedded in relayed email subjects as [#tag]; a reply keeps the
+    # subject, so we can route it back to this conversation even if the Gmail
+    # thread id doesn't match. Assigned lazily on first outbound relay.
+    reply_tag: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     messages: Mapped[list[Message]] = relationship(back_populates="conversation")
@@ -112,3 +116,20 @@ class DeliveryLog(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     attempted_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ThreadRoute(Base):
+    """Maps a Gmail thread id to the conversation it belongs to.
+
+    Recorded every time we relay a Telegram message out to email. When a reply
+    arrives, its thread id looks up the right conversation, so replies reach the
+    correct contact even when several conversations share one inbox.
+    """
+
+    __tablename__ = "thread_routes"
+
+    gmail_thread_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

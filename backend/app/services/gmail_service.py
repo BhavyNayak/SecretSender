@@ -48,22 +48,41 @@ class GmailService:
         to: str,
         subject: str,
         body: str,
+        thread_id: str | None = None,
+        in_reply_to: str | None = None,
+        message_id: str | None = None,
     ) -> dict:
+        """Send plain-text mail. Optionally thread it.
+
+        thread_id appends the message to an existing Gmail thread; in_reply_to
+        (an RFC Message-ID) sets the In-Reply-To/References headers so replies
+        stay in one thread; message_id sets this message's own Message-ID so a
+        later reply can reference it.
+        Returns the Gmail API response, which includes `id` and `threadId`.
+        """
         access_token = await self._access_token(refresh_token)
 
         msg = EmailMessage()
         msg["From"] = sender
         msg["To"] = to
         msg["Subject"] = subject
+        if message_id:
+            msg["Message-ID"] = message_id
+        if in_reply_to:
+            msg["In-Reply-To"] = in_reply_to
+            msg["References"] = in_reply_to
         msg.set_content(body)
 
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+        payload: dict = {"raw": raw}
+        if thread_id:
+            payload["threadId"] = thread_id
 
         async with httpx.AsyncClient(timeout=15) as client:
             resp = await client.post(
                 GMAIL_SEND_URL,
                 headers={"Authorization": f"Bearer {access_token}"},
-                json={"raw": raw},
+                json=payload,
             )
             resp.raise_for_status()
             return resp.json()
@@ -160,6 +179,15 @@ class GmailService:
         if not body:
             body = message.get("snippet", "")
         return sender, body
+
+    @staticmethod
+    def get_header(message: dict, name: str) -> str:
+        """Return a header value (case-insensitive) from a Gmail message, or ''."""
+        want = name.lower()
+        for header in message.get("payload", {}).get("headers", []):
+            if header.get("name", "").lower() == want:
+                return header.get("value", "")
+        return ""
 
 
 def _extract_plaintext(part: dict) -> str:
